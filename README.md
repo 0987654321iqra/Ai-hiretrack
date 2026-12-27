@@ -36,6 +36,13 @@ flowchart LR
 
 ![Email example](screenshots/email.png)
 
+## Results
+
+- First full run: collected 116 jobs from 11 companies' Greenhouse boards
+- Filtered out senior and management roles before scoring, so the AI only scored jobs worth a look
+- Scored each job from 0 to 100, with a reason and the skills missing
+- Emailed the top matches every morning, with the best score at 65 on the first day
+
 ## Built with
 
 n8n, Google Gemini, Supabase (PostgreSQL), JavaScript, SQL, Gmail SMTP, Greenhouse Job Board API

@@ -1,0 +1,465 @@
+{
+  "name": "Job Matcher",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -464,
+        -48
+      ],
+      "id": "17267214-6c77-410a-8753-a06155395409",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select profile from profiles order by created_at desc limit 1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        -240,
+        -48
+      ],
+      "id": "b7dba217-5450-4a58-8fd0-dd148a8dafe8",
+      "name": "Get Profile"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select id, title, company, location, left(description, 3000) as description\nfrom jobs\nwhere match_score is null\n  and title !~* '\\m(senior|sr|staff|principal|director|manager|head|lead|vp)\\M'\norder by posted_at desc nulls last\nlimit 10;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        -64,
+        -48
+      ],
+      "id": "3fe537fe-cb64-4b5a-96b1-12a9d7c6067a",
+      "name": "Get Jobs"
+    },
+    {
+      "parameters": {
+        "text": "=CANDIDATE PROFILE:\n{{ JSON.stringify($('Get Profile').first().json.profile) }}\n\nJOB:\nTitle: {{ $json.title }}\nCompany: {{ $json.company }}\nLocation: {{ $json.location }}\nDescription: {{ $json.description }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"match_score\": 72,\n  \"match_reason\": \"Strong ML and computer vision background matches the core requirements.\",\n  \"missing_skills\": [\"Docker\", \"AWS\"],\n  \"seniority_fit\": \"good\"\n}",
+        "options": {
+          "systemPromptTemplate": "You are a strict, honest technical recruiter in Canada.\nScore how well the candidate fits the job from 0 to 100.\nRules:\n- Base the score only on skills and experience actually in the profile. Never invent skills.\n- If the job needs much more experience than the candidate has (e.g. 5+ years vs under 2), the score must be 40 or lower and seniority_fit = \"too senior\".\n- Non-technical roles (sales, accounting, legal) unrelated to the candidate's field score under 20.\n- match_reason: 1-2 sentences, specific.\n- missing_skills: the most important required skills the candidate lacks (max 5)."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        -192
+      ],
+      "id": "b371d912-6ede-4231-8059-6860908e9a99",
+      "name": "Information Extractor"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        -32
+      ],
+      "id": "2b7ae631-0a41-4457-b3fc-61de8505b045",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "jobs",
+          "mode": "list",
+          "cachedResultName": "jobs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Get Jobs').item.json.id }}",
+            "match_score": "={{ $json.output.match_score }}",
+            "match_reason": "={{ $json.output.match_reason }}",
+            "missing_skills": "={{ $json.output.missing_skills.join(', ') }}",
+            "matched_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "posted_at",
+              "displayName": "posted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "collected_at",
+              "displayName": "collected_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "match_score",
+              "displayName": "match_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "match_reason",
+              "displayName": "match_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "missing_skills",
+              "displayName": "missing_skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "matched_at",
+              "displayName": "matched_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        416,
+        -48
+      ],
+      "id": "602ae170-c682-47e0-a9a1-a8046ebf6a2a",
+      "name": "Update rows in a table"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM public.jobs\nWHERE match_score >= 40\n  AND emailed_at IS NULL\n  AND title !~* '\\m(senior|sr|staff|principal|director|manager|head|lead|vp)\\M'\nORDER BY match_score DESC\nLIMIT 5;",
+        "options": {}
+      },
+      "id": "cb0f4be5-9598-4235-81ff-845736115ba4",
+      "name": "Top 5 Jobs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        -592,
+        224
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const jobs = $input.all().map(i => i.json).filter(j => j.match_score !== undefined && j.match_score !== null);\nconst esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst pick = (j, names) => { for (const n of names) if (j[n]) return j[n]; return ''; };\nconst list = v => {\n  if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = v.replace(/[{}\"]/g, ''); } }\n  return Array.isArray(v) ? v.join(', ') : (v || '');\n};\nif (!jobs.length) return [];\nconst cards = jobs.map((j, i) => {\n  const title = pick(j, ['title', 'job_title', 'position', 'name']) || 'Job';\n  const company = pick(j, ['company', 'company_name', 'employer', 'organization']);\n  const place = pick(j, ['location', 'job_location', 'city']);\n  const url = String(pick(j, ['url', 'job_url', 'link', 'apply_url', 'apply_link', 'redirect_url', 'source_url']));\n  const missing = list(j.missing_skills);\n  return `<div style=\"border:1px solid #ddd;border-radius:8px;padding:14px;margin:0 0 12px\">\n<div style=\"font-size:17px;font-weight:bold\">${i + 1}. ${esc(title)}</div>\n<div style=\"color:#555\">${esc([company, place].filter(Boolean).join(' | '))}</div>\n<p><b>Match score:</b> ${esc(j.match_score)}</p>\n${j.match_reason ? `<p>${esc(j.match_reason)}</p>` : ''}\n${missing ? `<p><b>Missing skills:</b> ${esc(missing)}</p>` : ''}\n${/^https?:\\/\\//i.test(url) ? `<a href=\"${esc(url)}\">View job</a>` : ''}\n</div>`;\n}).join('');\nreturn [{ json: {\n  subject: `HireTrack: your top ${jobs.length} job matches`,\n  html: `<div style=\"font-family:Arial,sans-serif;max-width:600px\"><h2>Your top ${jobs.length} job matches</h2>${cards}</div>`\n} }];\n"
+      },
+      "id": "404fe7ac-ff8b-488d-b329-3b4498763113",
+      "name": "Build Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -368,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "sender@example.com",
+        "toEmail": "you@example.com",
+        "subject": "={{ $json.subject }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "36f4d829-be4c-4dfe-bc99-b48a6d93ebc1",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        -144,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "id": "f23e59eb-5ada-4b93-81cf-1a858ae44cdf",
+      "name": "Daily 10 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -400,
+        -272
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.jobs SET emailed_at = now() WHERE id IN ({{ $('Top 5 Jobs').all().map(i => Number(i.json.id)).join(',') }});",
+        "options": {}
+      },
+      "id": "7a4df1b7-d529-4967-9f47-340b2c64046f",
+      "name": "Mark as Sent",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        96,
+        224
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Profile": {
+      "main": [
+        [
+          {
+            "node": "Get Jobs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Top 5 Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Jobs": {
+      "main": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Information Extractor": {
+      "main": [
+        [
+          {
+            "node": "Update rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Top 5 Jobs": {
+      "main": [
+        [
+          {
+            "node": "Build Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Email": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 10 AM": {
+      "main": [
+        [
+          {
+            "node": "Get Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as Sent": {
+      "main": [
+        []
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Mark as Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update rows in a table": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Regina"
+  },
+  "pinData": {}
+}
